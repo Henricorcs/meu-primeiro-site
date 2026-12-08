@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Minhas Finanças</title>
+
+  <!-- Aplica o tema salvo (claro/escuro) antes de desenhar a página, para não piscar -->
+  <script>
+    try {
+      const tema = localStorage.getItem('minhas-financas:tema');
+      if (tema === 'claro' || tema === 'escuro') document.documentElement.dataset.tema = tema;
+    } catch (e) {}
+  </script>
+
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ===== Barra do topo ===== -->
+  <header class="barra">
+    <div class="barra-inner">
+      <a class="marca" href="./">
+        <svg class="marca-simbolo" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="9" fill="currentColor"/>
+          <path d="M9.5 22v-4M14 22v-8M18.5 22v-5.5M23 22V10" fill="none" stroke="var(--marca-texto)" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+        <span>Minhas Finanças</span>
+      </a>
+
+      <nav class="seletor-mes" aria-label="Escolher mês">
+        <button type="button" class="btn-icone" id="mes-anterior" aria-label="Mês anterior">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <h1 id="mes-titulo" aria-live="polite">Mês</h1>
+        <button type="button" class="btn-icone" id="mes-proximo" aria-label="Próximo mês">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="btn-fantasma" id="mes-hoje" hidden>Voltar para hoje</button>
+      </nav>
+
+      <div class="barra-acoes">
+        <button type="button" class="btn-icone" id="btn-tema" aria-label="Mudar tema"></button>
+        <button type="button" class="btn-primario" id="btn-novo" title="Novo lançamento (atalho: N)">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <span class="btn-novo-texto">Novo lançamento</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="pagina">
+
+    <!-- ===== Resultado do mês e para onde foi o dinheiro ===== -->
+    <section class="painel destaque" aria-labelledby="resultado-rotulo">
+      <div class="destaque-topo">
+        <div class="resultado">
+          <h2 class="rotulo" id="resultado-rotulo">Resultado do mês</h2>
+          <p class="numero-heroi" id="saldo-valor">R$ 0,00</p>
+          <p class="status" id="saldo-status"></p>
+        </div>
+
+        <dl class="totais">
+          <div class="total">
+            <dt>
+              <span class="total-icone entrada" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 5v14m0 0l-5-5m5 5l5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+              Receitas
+            </dt>
+            <dd class="total-valor" id="receitas-valor">R$ 0,00</dd>
+            <dd class="delta" id="receitas-delta"></dd>
+          </div>
+          <div class="total">
+            <dt>
+              <span class="total-icone saida" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 19V5m0 0l-5 5m5-5l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+              Despesas
+            </dt>
+            <dd class="total-valor" id="despesas-valor">R$ 0,00</dd>
+            <dd class="delta" id="despesas-delta"></dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="distribuicao" id="distribuicao">
+        <div class="distribuicao-cab">
+          <h3>Para onde foi o dinheiro</h3>
+          <p class="distribuicao-nota" id="distribuicao-nota"></p>
+        </div>
+        <div class="seg-barra" id="seg-barra" role="img"></div>
+        <ul class="seg-legenda" id="seg-legenda"></ul>
+      </div>
+    </section>
+
+    <div class="conteudo-grade">
+
+      <!-- ===== Extrato (tabela de lançamentos) ===== -->
+      <section class="painel extrato" aria-labelledby="extrato-titulo">
+        <div class="painel-cab">
+          <h2 id="extrato-titulo">Lançamentos</h2>
+          <div class="ferramentas">
+            <label class="busca">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <span class="sr-only">Buscar lançamento</span>
+              <input type="search" id="busca" placeholder="Buscar" autocomplete="off">
+            </label>
+            <div class="filtro" role="group" aria-label="Mostrar">
+              <button type="button" data-filtro="todos" aria-pressed="true">Todos</button>
+              <button type="button" data-filtro="despesa" aria-pressed="false">Despesas</button>
+              <button type="button" data-filtro="receita" aria-pressed="false">Receitas</button>
+            </div>
+            <button type="button" class="btn-secundario btn-pequeno" id="btn-csv" title="Baixar os lançamentos do mês para abrir no Excel">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Exportar
+            </button>
+          </div>
+        </div>
+
+        <div class="tabela-rolagem">
+          <table id="tabela"></table>
+          <div class="vazio" id="extrato-vazio" hidden>
+            <span class="vazio-icone" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 3h10a1 1 0 0 1 1 1v17l-3-2-3 2-3-2-3 2V4a1 1 0 0 1 1-1zM9 8h6M9 12h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <p class="vazio-titulo" id="vazio-titulo"></p>
+            <p class="vazio-texto" id="vazio-texto"></p>
+            <button type="button" class="btn-secundario" id="vazio-acao">Adicionar lançamento</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Coluna lateral ===== -->
+      <aside class="lateral">
+        <section class="painel" aria-labelledby="meses-titulo">
+          <h2 id="meses-titulo">Resultado mês a mês</h2>
+          <p class="painel-sub">Clique em um mês para abri-lo</p>
+          <div id="grafico-meses"></div>
+        </section>
+
+        <section class="painel" aria-labelledby="numeros-titulo">
+          <h2 id="numeros-titulo">Números do mês</h2>
+          <dl class="numeros" id="numeros"></dl>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ===== Rodapé: backup ===== -->
+  <footer class="rodape">
+    <p>Seus dados ficam salvos apenas neste navegador.</p>
+    <div class="rodape-acoes">
+      <button type="button" class="btn-fantasma" id="btn-backup">Baixar backup</button>
+      <label class="btn-fantasma" tabindex="0" id="rotulo-restaurar">
+        Restaurar backup
+        <input type="file" id="input-backup" accept=".json,application/json" hidden>
+      </label>
+    </div>
+  </footer>
+
+  <!-- ===== Janela de novo lançamento / edição ===== -->
+  <dialog class="janela" id="janela" aria-labelledby="janela-titulo">
+    <form id="form-lancamento" novalidate>
+      <div class="janela-cab">
+        <h2 id="janela-titulo">Novo lançamento</h2>
+        <button type="button" class="btn-icone btn-fechar" id="btn-fechar" aria-label="Fechar">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <div class="janela-corpo">
+        <fieldset class="tipo-toggle">
+          <legend class="sr-only">Tipo de lançamento</legend>
+          <label>
+            <input type="radio" name="tipo" value="despesa" checked>
+            <span>Despesa</span>
+          </label>
+          <label>
+            <input type="radio" name="tipo" value="receita">
+            <span>Receita</span>
+          </label>
+        </fieldset>
+
+        <label class="campo campo-valor">
+          <span>Valor</span>
+          <span class="valor-entrada">
+            <span class="valor-prefixo" aria-hidden="true">R$</span>
+            <input type="text" id="valor" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-describedby="form-erro">
+          </span>
+        </label>
+
+        <label class="campo">
+          <span>Descrição</span>
+          <input type="text" id="descricao" maxlength="80" placeholder="Ex.: Supermercado" autocomplete="off" aria-describedby="form-erro">
+        </label>
+
+        <div class="campo-linha">
+          <label class="campo">
+            <span>Data</span>
+            <input type="date" id="data" aria-describedby="form-erro">
+          </label>
+          <label class="campo">
+            <span>Categoria</span>
+            <select id="categoria"></select>
+          </label>
+        </div>
+
+        <p class="erro" id="form-erro" role="alert"></p>
+        <p class="janela-aviso" id="janela-aviso" role="status"></p>
+      </div>
+
+      <div class="janela-rodape">
+        <button type="button" class="btn-perigo" id="btn-excluir" hidden>Excluir</button>
+        <span class="espaco"></span>
+        <button type="button" class="btn-secundario" id="btn-salvar-outro">Salvar e adicionar outro</button>
+        <button type="submit" class="btn-primario" id="btn-salvar">Salvar lançamento</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+  <div class="aviso" id="aviso" role="status" aria-live="polite"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>

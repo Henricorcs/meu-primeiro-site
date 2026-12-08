@@ -1,5 +1,9 @@
 .git
 .gitignore
+.gitattributes
 .claude
+data
+node_modules
 Dockerfile
 .dockerignore
+README.md

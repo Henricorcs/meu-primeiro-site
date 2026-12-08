@@ -2,12 +2,15 @@
 
 /* =========================================================
    Minhas Finanças
-   Tudo fica salvo no próprio navegador (localStorage).
+   Os lançamentos ficam salvos na conta de quem está logado,
+   no servidor (veja server.js). O tema fica no navegador.
    Os valores são guardados em CENTAVOS (números inteiros)
    para não ter erro de arredondamento: R$ 12,50 = 1250.
    ========================================================= */
 
-const CHAVE_ARMAZENAMENTO = 'minhas-financas:lancamentos:v1';
+// Onde a primeira versão do site (antes do login) guardava os lançamentos
+const CHAVE_ANTIGA = 'minhas-financas:lancamentos:v1';
+const CHAVE_IMPORTACAO_RECUSADA = 'minhas-financas:importacao-recusada:';
 const CHAVE_TEMA = 'minhas-financas:tema';
 
 const CATEGORIAS = {
@@ -45,7 +48,8 @@ const campoCategoria = $('#categoria');
 const tooltip = $('#tooltip');
 
 const estado = {
-  lancamentos: carregar(),
+  usuario: null,           // { nome, email } de quem está logado
+  lancamentos: [],         // vêm do servidor ao abrir a página
   mes: mesDe(hojeISO()),   // mês na tela, formato 'AAAA-MM'
   filtro: 'todos',         // 'todos' | 'despesa' | 'receita'
   busca: '',
@@ -175,7 +179,7 @@ function normalizar(l) {
   let categoria = String(l.categoria ?? '').trim().slice(0, 40) || 'Outros';
   if (l.tipo === 'despesa' && CATEGORIAS_ANTIGAS[categoria]) categoria = CATEGORIAS_ANTIGAS[categoria];
   return {
-    id: typeof l.id === 'string' && l.id ? l.id : novoId(),
+    id: typeof l.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(l.id) ? l.id : novoId(),
     tipo: l.tipo,
     descricao: String(l.descricao ?? '').trim().slice(0, 80) || 'Sem descrição',
     categoria,
@@ -185,21 +189,94 @@ function normalizar(l) {
   };
 }
 
-function carregar() {
+/** Conversa com o servidor. Se a sessão acabou, volta para a tela de login. */
+async function api(metodo, caminho, corpo) {
+  const opcoes = { method: metodo, headers: { Accept: 'application/json' }, credentials: 'same-origin' };
+  if (corpo !== undefined) {
+    opcoes.headers['Content-Type'] = 'application/json';
+    opcoes.body = JSON.stringify(corpo);
+  }
+  let resposta;
   try {
-    const dados = JSON.parse(localStorage.getItem(CHAVE_ARMAZENAMENTO) || '[]');
-    return Array.isArray(dados) ? dados.map(normalizar).filter(Boolean) : [];
+    resposta = await fetch(caminho, opcoes);
   } catch {
-    return [];
+    throw new Error('Sem conexão com o servidor. Confira sua internet.');
+  }
+  if (resposta.status === 401) {
+    window.location.href = '/entrar';
+    throw new Error('Sua sessão terminou. Entre de novo.');
+  }
+  const dados = await resposta.json().catch(() => ({}));
+  if (!resposta.ok) throw new Error(dados.erro || 'Algo deu errado. Tente de novo.');
+  return dados;
+}
+
+function usarLista(lista) {
+  estado.lancamentos = Array.isArray(lista) ? lista.map(normalizar).filter(Boolean) : [];
+}
+
+/** Busca no servidor a lista atual de lançamentos e redesenha a tela. */
+async function sincronizar() {
+  const { lancamentos } = await api('GET', '/api/lancamentos');
+  usarLista(lancamentos);
+  render();
+}
+
+/** Grava uma mudança no servidor. Se falhar, avisa e volta a tela para o que está salvo de verdade. */
+async function persistir(fazer) {
+  try {
+    await fazer();
+    return true;
+  } catch (erro) {
+    aviso(`Não foi possível salvar: ${erro.message}`);
+    try { await sincronizar(); } catch { /* sem conexão: a tela fica como está */ }
+    return false;
   }
 }
 
-function salvar() {
+const gravarNoServidor = (l) => persistir(() => api('PUT', `/api/lancamentos/${encodeURIComponent(l.id)}`, l));
+const apagarNoServidor = (id) => persistir(() => api('DELETE', `/api/lancamentos/${encodeURIComponent(id)}`));
+
+/** Lançamentos que ficaram no navegador, da versão do site sem login: oferece levar para a conta. */
+async function trazerDadosDoNavegador() {
+  let validos = [];
   try {
-    localStorage.setItem(CHAVE_ARMAZENAMENTO, JSON.stringify(estado.lancamentos));
+    const dados = JSON.parse(localStorage.getItem(CHAVE_ANTIGA) || '[]');
+    if (Array.isArray(dados)) validos = dados.map(normalizar).filter(Boolean);
   } catch {
-    aviso('Não foi possível salvar no navegador. Baixe um backup para não perder seus dados.');
+    return;
   }
+  if (validos.length === 0) return;
+
+  const chaveRecusa = CHAVE_IMPORTACAO_RECUSADA + estado.usuario.email;
+  try { if (localStorage.getItem(chaveRecusa)) return; } catch { return; }
+
+  const pergunta = `Encontramos ${plural(validos.length, 'lançamento salvo', 'lançamentos salvos')} neste navegador, de antes do login.\n\n`
+    + 'Quer levar para a sua conta? Assim eles ficam protegidos por senha e aparecem em qualquer aparelho.';
+  if (!window.confirm(pergunta)) {
+    try { localStorage.setItem(chaveRecusa, '1'); } catch { /* sem problema */ }
+    return;
+  }
+  try {
+    const { importados, lancamentos } = await api('POST', '/api/lancamentos/importar', { lancamentos: validos });
+    localStorage.removeItem(CHAVE_ANTIGA);
+    usarLista(lancamentos);
+    render();
+    aviso(`${plural(importados, 'lançamento levado', 'lançamentos levados')} para a sua conta`);
+  } catch (erro) {
+    aviso(`Não foi possível levar os lançamentos: ${erro.message}`);
+  }
+}
+
+function renderConta() {
+  const { nome, email } = estado.usuario;
+  $('#rodape-conta').replaceChildren('Conectado como ', el('strong', {}, nome), ` (${email}). Seus lançamentos ficam salvos na sua conta.`);
+  $('#btn-sair').title = `Sair da conta (${email})`;
+}
+
+async function sair() {
+  try { await api('POST', '/api/sair'); } catch { /* sai mesmo assim */ }
+  window.location.href = '/entrar';
 }
 
 
@@ -782,13 +859,14 @@ function salvarLancamento(continuar) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return mostrarErro(campoData, 'Escolha a data do lançamento.');
 
   const editando = estado.editandoId;
-  if (editando) {
-    const l = estado.lancamentos.find((x) => x.id === editando);
-    if (l) Object.assign(l, { tipo, descricao, categoria, valor, data });
+  let alterado = editando ? estado.lancamentos.find((x) => x.id === editando) : null;
+  if (alterado) {
+    Object.assign(alterado, { tipo, descricao, categoria, valor, data });
   } else {
-    estado.lancamentos.push({ id: novoId(), tipo, descricao, categoria, valor, data, criado: Date.now() });
+    alterado = { id: novoId(), tipo, descricao, categoria, valor, data, criado: Date.now() };
+    estado.lancamentos.push(alterado);
   }
-  salvar();
+  gravarNoServidor(alterado);
 
   // Se a data é de outro mês, abre aquele mês para a pessoa ver o que salvou
   const mesDoLancamento = mesDe(data);
@@ -814,14 +892,14 @@ function excluir(id) {
   const i = estado.lancamentos.findIndex((l) => l.id === id);
   if (i < 0) return;
   const [removido] = estado.lancamentos.splice(i, 1);
-  salvar();
   render();
+  apagarNoServidor(removido.id);
   aviso(`"${removido.descricao}" excluído`, {
     rotulo: 'Desfazer',
     fazer: () => {
       estado.lancamentos.push(removido);
-      salvar();
       render();
+      gravarNoServidor(removido);
     },
   });
 }
@@ -893,10 +971,14 @@ async function importarBackup(evento) {
     : `Restaurar ${plural(validos.length, 'lançamento', 'lançamentos')} do backup?`;
   if (!window.confirm(pergunta)) return;
 
-  estado.lancamentos = validos;
-  salvar();
-  render();
-  aviso(`${plural(validos.length, 'lançamento restaurado', 'lançamentos restaurados')}`);
+  try {
+    const { lancamentos } = await api('PUT', '/api/lancamentos', { lancamentos: validos });
+    usarLista(lancamentos);
+    render();
+    aviso(`${plural(estado.lancamentos.length, 'lançamento restaurado', 'lançamentos restaurados')}`);
+  } catch (erro) {
+    aviso(`Não foi possível restaurar: ${erro.message}`);
+  }
 }
 
 
@@ -906,6 +988,7 @@ $('#mes-anterior').addEventListener('click', () => irParaMes(somarMeses(estado.m
 $('#mes-proximo').addEventListener('click', () => irParaMes(somarMeses(estado.mes, 1)));
 $('#mes-hoje').addEventListener('click', () => irParaMes(mesDe(hojeISO())));
 $('#btn-tema').addEventListener('click', trocarTema);
+$('#btn-sair').addEventListener('click', sair);
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderBotaoTema);
 
 $('#btn-novo').addEventListener('click', () => abrirJanela());
@@ -969,17 +1052,30 @@ document.addEventListener('keydown', (e) => {
 });
 window.addEventListener('scroll', esconderTooltip, { passive: true });
 
-// Se o site estiver aberto em duas abas, mantém as duas iguais
-window.addEventListener('storage', (e) => {
-  if (e.key === CHAVE_ARMAZENAMENTO) {
-    estado.lancamentos = carregar();
-    render();
+// Ao voltar para a aba, busca de novo: pode ter mudado em outra aba ou em outro aparelho
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && estado.usuario && !janela.open) {
+    sincronizar().catch(() => { /* sem conexão: tenta na próxima vez */ });
   }
 });
 
 
 /* ---------------- Começar ---------------- */
 
-preencherCategorias('despesa');
-renderBotaoTema();
-render();
+async function iniciar() {
+  preencherCategorias('despesa');
+  renderBotaoTema();
+  try {
+    estado.usuario = await api('GET', '/api/eu');
+    renderConta();
+    await sincronizar();
+  } catch (erro) {
+    render();
+    aviso(erro.message);
+  } finally {
+    $('.pagina').removeAttribute('aria-busy');
+  }
+  if (estado.usuario) await trazerDadosDoNavegador();
+}
+
+iniciar();

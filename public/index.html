@@ -7,12 +7,7 @@
   <title>Minhas Finanças</title>
 
   <!-- Aplica o tema salvo (claro/escuro) antes de desenhar a página, para não piscar -->
-  <script>
-    try {
-      const tema = localStorage.getItem('minhas-financas:tema');
-      if (tema === 'claro' || tema === 'escuro') document.documentElement.dataset.tema = tema;
-    } catch (e) {}
-  </script>
+  <script src="tema.js"></script>
 
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -46,6 +41,9 @@
 
       <div class="barra-acoes">
         <button type="button" class="btn-icone" id="btn-tema" aria-label="Mudar tema"></button>
+        <button type="button" class="btn-icone" id="btn-sair" aria-label="Sair da conta" title="Sair da conta">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4h3.5A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5H14M10 8l-4 4 4 4M6 12h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
         <button type="button" class="btn-primario" id="btn-novo" title="Novo lançamento (atalho: N)">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
           <span class="btn-novo-texto">Novo lançamento</span>
@@ -54,7 +52,7 @@
     </div>
   </header>
 
-  <main class="pagina">
+  <main class="pagina" aria-busy="true">
 
     <!-- ===== Resultado do mês e para onde foi o dinheiro ===== -->
     <section class="painel destaque" aria-labelledby="resultado-rotulo">
@@ -154,7 +152,7 @@
 
   <!-- ===== Rodapé: backup ===== -->
   <footer class="rodape">
-    <p>Seus dados ficam salvos apenas neste navegador.</p>
+    <p id="rodape-conta">Seus lançamentos ficam salvos na sua conta.</p>
     <div class="rodape-acoes">
       <button type="button" class="btn-fantasma" id="btn-backup">Baixar backup</button>
       <label class="btn-fantasma" tabindex="0" id="rotulo-restaurar">

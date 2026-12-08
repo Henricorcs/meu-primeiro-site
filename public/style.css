@@ -972,3 +972,64 @@ tfoot .rodape-rotulo { font-weight: 600; color: var(--tinta-2); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+
+/* ---------- Conta (botão sair, carregando) ---------- */
+.btn-primario:disabled { opacity: 0.6; cursor: progress; }
+.pagina[aria-busy="true"] { visibility: hidden; }
+.rodape strong { color: var(--tinta-2); font-weight: 700; }
+
+
+/* ---------- Tela de acesso (entrar / criar conta) ---------- */
+.acesso {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 32px 16px;
+}
+.acesso-caixa { width: 100%; max-width: 400px; display: grid; gap: 20px; }
+.acesso .marca { justify-self: center; }
+.acesso-painel { display: grid; gap: 20px; padding: 24px 26px 26px; border-radius: 20px; }
+.acesso .filtro { display: grid; grid-template-columns: 1fr 1fr; }
+.acesso .filtro button { height: 34px; font-size: 14px; }
+.acesso-cab h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+.acesso-cab p { margin-top: 4px; font-size: 14px; color: var(--tinta-2); }
+.acesso form { display: grid; gap: 14px; }
+.acesso .btn-primario { width: 100%; height: 44px; margin-top: 4px; font-size: 15px; }
+
+.campo-rotulo { font-size: 13px; font-weight: 600; color: var(--tinta-2); }
+.campo-dica { font-size: 12.5px; color: var(--tinta-3); }
+.senha-entrada { position: relative; }
+.senha-entrada input { padding-right: 92px; }
+.btn-mostrar {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--tinta-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.btn-mostrar:hover { background: var(--lavagem-forte); color: var(--tinta); }
+
+.acesso-nota {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--tinta-3);
+  text-align: center;
+}
+.acesso-nota svg { flex: none; }
+
+@media (max-width: 600px) {
+  .acesso { place-items: start center; padding-top: 40px; }
+  .acesso-painel { padding: 20px; }
+}
